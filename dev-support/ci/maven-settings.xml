@@ -25,6 +25,12 @@
   </servers>
   <mirrors>
     <mirror>
+      <id>google-maven-central</id>
+      <mirrorOf>central</mirrorOf>
+      <name>Google mirror of Maven Central</name>
+      <url>https://maven-central.storage-download.googleapis.com/maven2/</url>
+    </mirror>
+    <mirror>
       <id>block-snapshots1</id>
       <mirrorOf>apache.snapshots</mirrorOf>
       <name>Block access to Apache Snapshots</name>
