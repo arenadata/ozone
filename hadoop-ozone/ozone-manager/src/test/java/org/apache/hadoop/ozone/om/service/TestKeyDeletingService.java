@@ -1075,7 +1075,6 @@ class TestKeyDeletingService extends OzoneTestBase {
 
   @Test
   @DisplayName("Verify PurgeKeysRequest is batched according to Ratis byte limit")
-  @Flaky("HDDS-13661")
   void testPurgeKeysRequestBatching() throws Exception {
     // Define a small Ratis limit to force multiple batches for testing
     // The actual byte size of protobuf messages depends on content.
@@ -1087,7 +1086,8 @@ class TestKeyDeletingService extends OzoneTestBase {
     File innerTestDir = Files.createTempDirectory("TestKDS").toFile();
     ServerUtils.setOzoneMetaDirPath(testConf, innerTestDir.toString());
 
-    testConf.setTimeDuration(OZONE_BLOCK_DELETING_SERVICE_INTERVAL, 100, TimeUnit.MILLISECONDS);
+    // Keep the background service from racing with runPeriodicalTaskNow().
+    testConf.setTimeDuration(OZONE_BLOCK_DELETING_SERVICE_INTERVAL, 1, TimeUnit.DAYS);
     // Set the specific Ratis limit for this test
     testConf.setStorageSize(OMConfigKeys.OZONE_OM_RATIS_LOG_APPENDER_QUEUE_BYTE_LIMIT,
         actualRatisLimitBytes, StorageUnit.BYTES);
@@ -1124,6 +1124,8 @@ class TestKeyDeletingService extends OzoneTestBase {
       final int numKeysToCreate = 50; // Create enough keys to ensure multiple batches
       // Create and delete keys using the test-specific managers
       createAndDeleteKeys(numKeysToCreate, 1, testOmTestManagers);
+      // Wait for all 50 deletions to reach RocksDB before collecting purge requests.
+      testOm.awaitDoubleBufferFlush();
 
       testKds.resume();
 
