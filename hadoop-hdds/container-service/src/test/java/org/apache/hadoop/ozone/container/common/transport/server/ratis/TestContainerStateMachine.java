@@ -18,10 +18,12 @@
 package org.apache.hadoop.ozone.container.common.transport.server.ratis;
 
 import static org.apache.hadoop.hdds.scm.ScmConfigKeys.HDDS_CONTAINER_RATIS_STATEMACHINE_WRITE_WAIT_INTERVAL;
+import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
@@ -200,6 +202,54 @@ abstract class TestContainerStateMachine {
     ContainerProtos.ContainerCommandResponseProto resp =
         ContainerProtos.ContainerCommandResponseProto.parseFrom(succcesfulTransaction.getContent());
     assertEquals(ContainerProtos.Result.SUCCESS, resp.getResult());
+  }
+
+  @Test
+  public void testQueuedApplyAfterErrorResponse() throws Exception {
+    TransactionContext first = queuedTransaction(1);
+    TransactionContext second = queuedTransaction(2);
+    CompletableFuture<Void> returnFromDispatch = new CompletableFuture<>();
+    CompletableFuture<Void> resumeFirstCallback = new CompletableFuture<>();
+    when(dispatcher.dispatch(any(), any())).thenAnswer(invocation -> {
+      returnFromDispatch.get(15, TimeUnit.SECONDS);
+      return ContainerProtos.ContainerCommandResponseProto.newBuilder().setCmdType(ContainerProtos.Type.WriteChunk)
+          .setResult(ContainerProtos.Result.CONTAINER_INTERNAL_ERROR).build();
+    });
+    // Let the queued task run while the first task's response callback is paused.
+    when(first.getServerRole()).thenAnswer(invocation -> {
+      resumeFirstCallback.get(15, TimeUnit.SECONDS);
+      return isLeader ? RaftProtos.RaftPeerRole.LEADER : RaftProtos.RaftPeerRole.FOLLOWER;
+    });
+
+    CompletableFuture<Message> firstResult = stateMachine.applyTransaction(first);
+    ContainerProtos.Result secondStatus;
+    try {
+      CompletableFuture<Message> secondResult = stateMachine.applyTransaction(second);
+      returnFromDispatch.complete(null);
+      secondStatus = failedApplyResult(secondResult);
+    } finally {
+      returnFromDispatch.complete(null);
+      resumeFirstCallback.complete(null);
+    }
+    assertAll(
+        () -> assertEquals(ContainerProtos.Result.CONTAINER_INTERNAL_ERROR, failedApplyResult(firstResult)),
+        () -> assertEquals(ContainerProtos.Result.CONTAINER_UNHEALTHY, secondStatus),
+        () -> verify(dispatcher, times(1)).dispatch(any(), any()));
+  }
+
+  private TransactionContext queuedTransaction(int index) {
+    TransactionContext trx = mock(TransactionContext.class);
+    ContainerStateMachine.Context context = mock(ContainerStateMachine.Context.class);
+    setUpLogProtoReturn(context, 1, index);
+    when(trx.getStateMachineContext()).thenReturn(context);
+    when(trx.getLogEntry()).thenReturn(RaftProtos.LogEntryProto.newBuilder().setTerm(1).setIndex(index).build());
+    when(trx.getServerRole()).thenReturn(isLeader ? RaftProtos.RaftPeerRole.LEADER : RaftProtos.RaftPeerRole.FOLLOWER);
+    return trx;
+  }
+
+  private ContainerProtos.Result failedApplyResult(CompletableFuture<Message> result) {
+    ExecutionException failure = assertThrows(ExecutionException.class, () -> result.get(10, TimeUnit.SECONDS));
+    return assertInstanceOf(StorageContainerException.class, failure.getCause()).getResult();
   }
 
   @Test

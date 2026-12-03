@@ -1047,24 +1047,35 @@ public class ContainerStateMachine extends BaseStateMachine {
     final CheckedSupplier<ContainerCommandResponseProto, Exception> task
         = () -> {
           try {
+            ContainerCommandResponseProto response;
             try {
-              this.validatePeers();
-              this.checkContainerHealthy(containerId, false);
+              validatePeers();
+              checkContainerHealthy(containerId, false);
+              long queueingDelay = Time.monotonicNowNanos() - context.getStartTime();
+              metrics.recordQueueingDelay(request.getCmdType(), queueingDelay);
+              response = dispatchCommand(request, context);
             } catch (StorageContainerException e) {
-              return ContainerUtils.logAndReturnError(LOG, e, request);
+              response = ContainerUtils.logAndReturnError(LOG, e, request);
             }
-            long timeNow = Time.monotonicNowNanos();
-            long queueingDelay = timeNow - context.getStartTime();
-            metrics.recordQueueingDelay(request.getCmdType(), queueingDelay);
-            // TODO: add a counter to track number of executing applyTransaction
-            // and queue size
-            return dispatchCommand(request, context);
+            if (isFatalApplyResult(response.getResult())) {
+              // Ratis can start the next queued write before running this task's completion callbacks.
+              stateMachineHealthy.compareAndSet(true, false);
+              unhealthyContainers.add(containerId);
+            }
+            return response;
           } catch (Exception e) {
             exceptionHandler.accept(e);
             throw e;
           }
         };
     return containerTaskQueues.submit(containerId, task, executor);
+  }
+
+  private static boolean isFatalApplyResult(ContainerProtos.Result result) {
+    return result != ContainerProtos.Result.SUCCESS
+        && result != ContainerProtos.Result.CONTAINER_NOT_OPEN
+        && result != ContainerProtos.Result.CLOSED_CONTAINER_IO
+        && result != ContainerProtos.Result.CHUNK_FILE_INCONSISTENCY;
   }
 
   // Removes the stateMachine data from cache once both followers catch up
@@ -1152,12 +1163,7 @@ public class ContainerStateMachine extends BaseStateMachine {
           metrics.incPipelineLatencyMs(cmdType,
               (Time.monotonicNowNanos() - startTime) / 1000000L);
         }
-        // ignore close container exception while marking the stateMachine
-        // unhealthy
-        if (r.getResult() != ContainerProtos.Result.SUCCESS
-            && r.getResult() != ContainerProtos.Result.CONTAINER_NOT_OPEN
-            && r.getResult() != ContainerProtos.Result.CLOSED_CONTAINER_IO
-            && r.getResult() != ContainerProtos.Result.CHUNK_FILE_INCONSISTENCY) {
+        if (isFatalApplyResult(r.getResult())) {
           StorageContainerException sce =
               new StorageContainerException(r.getMessage(), r.getResult());
           LOG.error(
@@ -1165,13 +1171,7 @@ public class ContainerStateMachine extends BaseStateMachine {
                   + "{} Container Result: {}", getGroupId(), r.getCmdType(), index,
               r.getMessage(), r.getResult());
           metrics.incNumApplyTransactionsFails();
-          // Since the applyTransaction now is completed exceptionally,
-          // before any further snapshot is taken , the exception will be
-          // caught in stateMachineUpdater in Ratis and ratis server will
-          // shutdown.
           applyTransactionFuture.completeExceptionally(sce);
-          stateMachineHealthy.compareAndSet(true, false);
-          unhealthyContainers.add(requestProto.getContainerID());
           ratisServer.handleApplyTransactionFailure(getGroupId(), trx.getServerRole());
         } else {
           if (LOG.isDebugEnabled()) {
