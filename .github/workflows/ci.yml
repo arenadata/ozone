@@ -236,7 +236,7 @@ jobs:
       needs-ozone-repo: true
       ratis-args: ${{ inputs.ratis_args }}
       script: repro
-      script-args: ${{ needs.build-info.outputs.build-args }}
+      script-args: ${{ needs.build-info.outputs.build-args }} -Dreference.repo=google-maven-central
       post-failure: hadoop-ozone/dev-support/checks/_diffoscope.sh
       sha: ${{ needs.build-info.outputs.sha }}
       timeout-minutes: 30
