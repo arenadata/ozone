@@ -16,7 +16,7 @@
   <modelVersion>4.0.0</modelVersion>
   <groupId>org.apache.ozone</groupId>
   <artifactId>ozone-main</artifactId>
-  <version>2.1.2.1-4.5.0-1</version>
+  <version>2.1.2.1-4.5.0-2</version>
   <packaging>pom</packaging>
   <name>Apache Ozone Main</name>
   <description>Apache Ozone Main</description>
@@ -40,7 +40,7 @@
     <assertj.version>3.27.6</assertj.version>
     <awaitility.version>4.3.0</awaitility.version>
     <aws-java-sdk.version>1.12.788</aws-java-sdk.version>
-    <aws-java-sdk2.version>2.35.5</aws-java-sdk2.version>
+    <aws-java-sdk2.version>2.54.12</aws-java-sdk2.version>
     <bonecp.version>0.8.0.RELEASE</bonecp.version>
     <bouncycastle.version>1.86</bouncycastle.version>
     <build-helper-maven-plugin.version>3.6.1</build-helper-maven-plugin.version>
@@ -97,13 +97,13 @@
     <gson.version>2.13.1</gson.version>
     <guava.version>33.5.0-jre</guava.version>
     <guice.version>6.0.0</guice.version>
-    <hadoop-maven-plugins.version>3.4.3.3-4.5.0-1</hadoop-maven-plugins.version>
+    <hadoop-maven-plugins.version>3.4.3.3-4.5.0-2</hadoop-maven-plugins.version>
     <!-- Acceptance tests use public Apache Hadoop Docker/source artifacts.
          Downstream Hadoop Maven dependencies remain on hadoop.version. -->
     <hadoop.acceptance.version>3.4.3</hadoop.acceptance.version>
     <!-- MiniKMS must use the same Hadoop release as its runtime classes. -->
     <hadoop.kms.tests.version>${hadoop.version}</hadoop.kms.tests.version>
-    <hadoop.version>3.4.3.3-4.5.0-1</hadoop.version>
+    <hadoop.version>3.4.3.3-4.5.0-2</hadoop.version>
     <hadoop2.version>2.10.2</hadoop2.version>
     <hamcrest.version>2.2</hamcrest.version>
     <hdds.rocks.native.version>${hdds.version}</hdds.rocks.native.version>
@@ -189,12 +189,12 @@
     <ozone.release>Joshua Tree</ozone.release>
     <ozone.shaded.native.prefix>org_apache_ozone_shaded</ozone.shaded.native.prefix>
     <ozone.shaded.prefix>org.apache.ozone.shaded</ozone.shaded.prefix>
-    <ozone.version>2.1.2.1-4.5.0-1</ozone.version>
+    <ozone.version>2.1.2.1-4.5.0-2</ozone.version>
     <picocli.version>4.7.7</picocli.version>
     <plexus-archiver.version>4.2.2</plexus-archiver.version>
     <pmd.version>3.26.0</pmd.version>
     <!-- Enable Reproducible Builds mode -->
-    <project.build.outputTimestamp>2026-06-02T11:31:08Z</project.build.outputTimestamp>
+    <project.build.outputTimestamp>2026-12-07T15:19:40Z</project.build.outputTimestamp>
     <!-- platform encoding override -->
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
